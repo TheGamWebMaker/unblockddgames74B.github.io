@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Afterbell Arcade</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--bg:#10111b;--panel:#1a1c2a;--line:#34364a;--lime:#d6f86b;--text:#f7f6fb;--muted:#b6b6c8} body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,sans-serif} button,input{font:inherit} button{cursor:pointer;color:inherit} button:focus-visible,input:focus-visible{outline:3px solid var(--lime);outline-offset:3px} header{border-bottom:1px solid var(--line);padding:18px max(5vw,16px);display:flex;justify-content:space-between;align-items:center} header strong{font-size:1.15rem} header strong span{color:var(--lime)} header small,footer{color:var(--muted)} main{width:min(1120px,92%);margin:28px auto 56px}.hero{padding:clamp(28px,6vw,72px);border-radius:24px;border:1px solid #414464;background:radial-gradient(ellipse at 86% 35%,#523d8d 0%,transparent 57%),linear-gradient(120deg,#1c2039,#252242);position:relative;overflow:hidden}.hero h1{font-size:clamp(2.9rem,8vw,6rem);line-height:.9;letter-spacing:-.075em;margin:0}.hero h1 span{color:var(--lime)} .hero p{color:#e0dcee;max-width:380px;position:relative}.hero button,.primary{background:var(--lime);color:#181b10;border:0;border-radius:10px;padding:12px 20px;font-weight:800}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:28px}.toolbar h2{margin:.5rem 0}.toolbar input{padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);width:min(260px,100%);color:inherit}.filters{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 20px}.filters button,.secondary,#controls button{border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:9px 13px}.filters [aria-pressed=true]{background:var(--lime);color:#181b10;border-color:var(--lime)} #grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px}.card{padding:0;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:16px;overflow:hidden}.card:hover{border-color:var(--lime)} .art{height:140px;display:grid;place-items:center;font-size:58px;background:radial-gradient(circle,#ffffff25,transparent 62%),var(--color);text-shadow:0 8px 16px #0009}.label{display:block;padding:14px}.label strong{display:block;font-size:1.14rem}.label small{color:var(--muted)} footer{padding:20px 5vw;border-top:1px solid var(--line)} dialog{width:min(650px,96%);max-height:95dvh;overflow:auto;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--text)}dialog::backdrop{background:#060611da}.top{display:flex;justify-content:space-between;align-items:center;gap:10px}.top h2{margin:0}#help,#status{color:var(--muted)} #board{position:relative;display:grid;place-items:center;background:#0b1020;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:210px}canvas{width:100%;max-height:43dvh;object-fit:contain;display:block} [hidden]{display:none!important}#surface{width:100%;display:grid;place-items:center}#controls,.actions{display:flex;justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap}#controls button{min-width:55px;min-height:44px;touch-action:none}.tiles{width:min(340px,100%);padding:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.tile{aspect-ratio:1;border:1px solid #505674;border-radius:8px;background:#272e4a;font-size:clamp(14px,4vw,24px);font-weight:800}.tile[data-lit=true]{background:var(--lime);color:#10111b}.reaction{height:220px;width:100%;border:0;background:#6237a9;font-weight:800;padding:20px}.reaction.ready{background:#b4f177;color:#16220d}.reaction.wait{background:#a52d59}.note{padding:24px;text-align:center}
+</style>
+</head>
+<body>
+<header><strong><span>▦</span> Afterbell Arcade</strong><small>thegamwebmaker</small></header>
+<main>
+<section class="hero"><h1>Afterbell<br><span>Arcade.</span></h1><p>Quick browser games with one-click play. Pick a game and try to beat your best.</p><button id="feature">Play Neon Drift</button></section>
+<section aria-labelledby="games"><div class="toolbar"><h2 id="games">All games</h2><input id="search" type="search" placeholder="Search games" aria-label="Search games"></div><div class="filters" id="filters" aria-label="Game categories"></div><div id="grid"></div></section>
+</main>
+<footer>Afterbell Arcade · thegamwebmaker</footer>
+<dialog id="player" aria-labelledby="title"><div class="top"><h2 id="title"></h2><button class="secondary" id="close">Close</button></div><p id="help"></p><p id="score"></p><div id="board"><canvas id="screen" width="480" height="300" hidden></canvas><div id="surface"></div></div><div id="controls"></div><p id="status" role="status"></p><div class="actions"><button class="primary" id="start">Start game</button></div></dialog>
+<script>
+'use strict';
+const games = [
+  {id:'drift',name:'Neon Drift',category:'Action',icon:'🏎️',color:'#502685',help:'Steer left and right to dodge incoming traffic. Use A/D, arrow keys, or hold the buttons.'},
+  {id:'jump',name:'Cloud Hop',category:'Action',icon:'🌙',color:'#224e8e',help:'Jump over rooftops as they speed up. Press Space, Up, or tap Jump.'},
+  {id:'memory',name:'Memory Mix',category:'Puzzle',icon:'🧠',color:'#8a3564',help:'Flip two cards at a time and find all eight pairs in as few turns as possible.',lower:true,unit:' turns'},
+  {id:'lights',name:'Lights Out Lab',category:'Puzzle',icon:'💡',color:'#416545',help:'Tap a tile to flip it and its neighbors. Turn off every light in as few moves as possible.',lower:true,unit:' moves'},
+  {id:'pulse',name:'Pulse Test',category:'Skill',icon:'⚡',color:'#856022',help:'Wait for green, then tap as fast as you can.',lower:true,unit:' ms'},
+];
+const $ = id => document.getElementById(id);
+const player = $('player'), canvas = $('screen'), ctx = canvas.getContext('2d'), surface = $('surface');
+const keys = new Set();
+const scores = new Map();
+let game, category = 'All', active = false, frame = 0, timer = 0, state;
+function best(){
+  if(scores.has(game.id)) return scores.get(game.id);
+  try { const value = localStorage.getItem('afterbell.' + game.id); return value === null ? null : Number(value); }
+  catch { return null; }
+}
+function score(value){
+  const record = best();
+  $('score').textContent = (value === undefined ? '' : 'Score: ' + value + (game.unit || '') + ' · ') + 'Best: ' + (record === null ? '—' : record + (game.unit || ''));
+}
+function stop(){
+  active = false;
+  cancelAnimationFrame(frame);
+  clearTimeout(timer);
+  keys.clear();
+}
+function finish(value, message){
+  const record = best();
+  if(record === null || (game.lower ? value < record : value > record)){
+    scores.set(game.id, value);
+    try { localStorage.setItem('afterbell.' + game.id, String(value)); } catch {}
+  }
+  stop();
+  score(value);
+  $('status').textContent = message;
+}
+function element(tag, className, text){
+  const node = document.createElement(tag);
+  node.className = className;
+  if(text !== undefined) node.textContent = text;
+  return node;
+}
+function catalog(){
+  const grid = $('grid');
+  grid.replaceChildren();
+  const query = $('search').value.toLowerCase().trim();
+  const matches = games.filter(item => (category === 'All' || item.category === category) && (item.name + ' ' + item.category).toLowerCase().includes(query));
+  for(const item of matches){
+    const card = element('button','card');
+    const art = element('span','art',item.icon);
+    art.style.setProperty('--color',item.color);
+    art.setAttribute('aria-hidden','true');
+    const label = element('span','label');
+    label.append(element('strong','',item.name),element('small','',item.category));
+    card.append(art,label);
+    card.onclick = () => open(item);
+    grid.append(card);
+  }
+  if(!matches.length) grid.append(element('p','','No games match your search.'));
+}
+for(const name of ['All','Action','Puzzle','Skill']){
+  const filter = element('button','',name);
+  filter.setAttribute('aria-pressed',String(name === category));
+  filter.onclick = () => {
+    category = name;
+    for(const button of $('filters').children) button.setAttribute('aria-pressed',String(button === filter));
+    catalog();
+  };
+  $('filters').append(filter);
+}
+$('search').oninput = catalog;
+$('feature').onclick = () => open(games[0]);
+$('close').onclick = () => player.close();
+player.addEventListener('close',stop);
+window.addEventListener('blur',() => keys.clear());
+function open(item){
+  stop();
+  game = item;
+  $('title').textContent = item.name;
+  $('help').textContent = item.help;
+  $('status').textContent = '';
+  $('start').textContent = 'Start game';
+  canvas.hidden = true;
+  surface.replaceChildren(element('p','note','Ready to play?'));
+  $('controls').replaceChildren();
+  score();
+  player.showModal();
+}
+function jump(){
+  if(active && game.id === 'jump' && state.y === 236) state.velocity = -520;
+}
+function control(label,key){
+  const button = element('button','',label);
+  button.onpointerdown = event => {
+    button.setPointerCapture(event.pointerId);
+    keys.add(key);
+    if(key === 'jump') jump();
+  };
+  button.onlostpointercapture = () => keys.delete(key);
+  button.onpointerup = button.onpointercancel = () => keys.delete(key);
+  button.onclick = event => { if(event.detail === 0 && key === 'jump') jump(); };
+  button.onblur = () => keys.delete(key);
+  $('controls').append(button);
+}
+const bindings = {ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'jump',' ':'jump'};
+window.addEventListener('keydown',event => {
+  const key = bindings[event.key];
+  if(!active || canvas.hidden || !key || (event.key === ' ' && event.target.tagName === 'BUTTON')) return;
+  event.preventDefault();
+  keys.add(key);
+  if(key === 'jump' && !event.repeat) jump();
+});
+window.addEventListener('keyup',event => keys.delete(bindings[event.key]));
+function rect(color,x,y,w,h){
+  ctx.fillStyle = color;
+  ctx.fillRect(x,y,w,h);
+}
+function arcade(){
+  const drift = game.id === 'drift';
+  canvas.hidden = false;
+  if(drift){control('◀ Left','left');control('Right ▶','right');}
+  else control('Jump','jump');
+  state = {x:224,y:236,velocity:0,time:0,next:0.65,obstacles:[],shown:-1};
+  let last = performance.now();
+  function tick(now){
+    if(!active) return;
+    const s = state, dt = Math.min(0.035,(now-last)/1000);
+    last = now;
+    s.time += dt;
+    const speed = (drift ? 170 : 210) + Math.min(220,s.time*5);
+    if(s.time >= s.next){
+      const lanes = [112,180,248,316];
+      s.obstacles.push(drift ? {x:lanes[Math.floor(Math.random()*4)],y:-52,w:40,h:48} : {x:485,y:260-32,w:27,h:32});
+      s.next += Math.max(0.62,1.15-s.time*0.011) + Math.random()*0.24;
+    }
+    const background = ctx.createLinearGradient(0,0,0,300);
+    background.addColorStop(0,drift ? '#211942' : '#142346');
+    background.addColorStop(1,'#0a1020');
+    rect(background,0,0,480,300);
+    if(drift){
+      rect('#343058',92,0,296,300);
+      for(const x of [162,230,298]) for(let y=-36;y<300;y+=38) rect('#8a80ae',x,y+(s.time*speed)%38,3,16);
+      s.x = Math.max(97,Math.min(352,s.x + (Number(keys.has('right'))-Number(keys.has('left')))*275*dt));
+    } else {
+      for(let i=0;i<17;i++){
+        const x = (i*47-s.time*24%480+480)%480;
+        rect('#36517f',x,255-((i*37)%98),24,105);
+        rect('#708fc3',x+5,261-((i*37)%98),4,7);
+      }
+      rect('#5e6caa',0,260,480,4);
+      rect('#1b2343',0,264,480,36);
+      s.velocity += 1300*dt;
+      s.y = Math.min(236,s.y+s.velocity*dt);
+      if(s.y === 236) s.velocity = 0;
+      s.x = 74;
+    }
+    const height = drift ? 43 : 24;
+    const width = drift ? 32 : 24;
+    let crashed = false;
+    for(const ob of s.obstacles){
+      if(drift) ob.y += speed*dt;
+      else ob.x -= speed*dt;
+      rect('#ee5b94',ob.x,ob.y,ob.w,ob.h);
+      rect('#fac7df',ob.x+5,ob.y+5,ob.w-10,6);
+      if(s.x < ob.x+ob.w && s.x+width > ob.x && s.y < ob.y+ob.h && s.y+height > ob.y) crashed = true;
+    }
+    s.obstacles = s.obstacles.filter(ob => ob.y < 310 && ob.x+ob.w > 0);
+    rect('#d6f86b',s.x,s.y,width,height);
+    rect('#243a36',s.x+5,s.y+5,width-10,8);
+    const points = Math.floor(s.time*10);
+    if(crashed){finish(points,drift ? 'Crash! Give it another run.' : 'You hit a rooftop. Try again!');return;}
+    if(points !== s.shown){s.shown=points;score(points);}
+    frame = requestAnimationFrame(tick);
+  }
+  frame = requestAnimationFrame(tick);
+}
+function shuffled(items){
+  for(let i=items.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [items[i],items[j]] = [items[j],items[i]];
+  }
+  return items;
+}
+function memory(){
+  const icons = ['🍋','👾','🎧','🍒','🪐','💎','🛸','⭐'];
+  const deck = shuffled([...icons,...icons]);
+  const tiles = element('div','tiles');
+  surface.append(tiles);
+  let first = null, turns = 0, pairs = 0, locked = false;
+  for(const [index,icon] of deck.entries()){
+    const tile = element('button','tile','?');
+    const hide = () => {tile.textContent='?';tile.setAttribute('aria-label','Hidden card '+(index+1));};
+    hide();
+    tile.onclick = () => {
+      if(!active || locked || first?.tile === tile) return;
+      tile.textContent = icon;
+      tile.setAttribute('aria-label',icon);
+      if(!first){first={tile,icon,hide};return;}
+      turns++;
+      score(turns);
+      const previous = first;
+      first = null;
+      if(previous.icon === icon){
+        tile.disabled = previous.tile.disabled = true;
+        pairs++;
+        if(pairs === icons.length) finish(turns,'All eight pairs matched!');
+      } else {
+        locked = true;
+        timer = setTimeout(() => { hide(); previous.hide(); locked=false; },650);
+      }
+    };
+    tiles.append(tile);
+  }
+  score(0);
+}
+function lights(){
+  const tiles = element('div','tiles');
+  surface.append(tiles);
+  const lit = Array(16).fill(false);
+  let moves = 0;
+  function flip(index){
+    const row = Math.floor(index/4), col = index%4;
+    for(const [r,c] of [[row,col],[row-1,col],[row+1,col],[row,col-1],[row,col+1]]){
+      if(r>=0 && r<4 && c>=0 && c<4) lit[r*4+c] = !lit[r*4+c];
+    }
+  }
+  for(const index of shuffled([...lit.keys()]).slice(0,5)) flip(index);
+  if(lit.every(value => !value)) flip(0);
+  function paint(){
+    for(const [i,tile] of [...tiles.children].entries()){
+      tile.dataset.lit = String(lit[i]);
+      tile.textContent = lit[i] ? '●' : '○';
+      tile.setAttribute('aria-label','Tile '+(i+1));
+      tile.setAttribute('aria-pressed',String(lit[i]));
+    }
+  }
+  for(const index of lit.keys()){
+    const tile = element('button','tile');
+    tile.onclick = () => {
+      if(!active) return;
+      flip(index);
+      moves++;
+      paint();
+      score(moves);
+      if(lit.every(value => !value)) finish(moves,'Every light is out!');
+    };
+    tiles.append(tile);
+  }
+  paint();
+  score(0);
+}
+function pulse(){
+  let readyAt = null;
+  const pad = element('button','reaction wait','Wait for green…');
+  surface.append(pad);
+  pad.focus();
+  timer = setTimeout(() => {
+    pad.className = 'reaction ready';
+    pad.textContent = 'Tap now!';
+    readyAt = performance.now();
+  },1100+Math.random()*2600);
+  pad.onclick = () => {
+    if(!active) return;
+    if(readyAt === null){
+      stop();
+      pad.textContent = 'Too early!';
+      $('status').textContent = 'Restart to try again.';
+      return;
+    }
+    const elapsed = Math.round(performance.now()-readyAt);
+    pad.textContent = elapsed + ' ms';
+    finish(elapsed,'Reaction recorded.');
+  };
+}
+$('start').onclick = () => {
+  stop();
+  surface.replaceChildren();
+  $('controls').replaceChildren();
+  $('start').textContent = 'Restart';
+  $('status').textContent = '';
+  score();
+  active = true;
+  if(game.id === 'memory') memory();
+  else if(game.id === 'lights') lights();
+  else if(game.id === 'pulse') pulse();
+  else arcade();
+  if(game.id !== 'pulse') $('start').blur();
+};
+catalog();
+</script>
+</body>
+</html>
